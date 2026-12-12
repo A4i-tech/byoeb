@@ -72,7 +72,11 @@ class AsyncNatsQueue(BaseQueue):
                 max_reconnect_attempts=-1,
             )
             js = nc.jetstream()
-            await self.__ensure_stream(js)
+            try:
+                await self.__ensure_stream(js)
+            except Exception:
+                await nc.close()
+                raise
             self.__nc, self.__js = nc, js
         self.__logger.info("NATS queue started - subject=%s stream=%s", self.__subject, self.__stream)
 
@@ -91,8 +95,14 @@ class AsyncNatsQueue(BaseQueue):
                 )
             )
             return
+        if config.retention != RetentionPolicy.WORK_QUEUE:
+            raise ValueError(
+                f"NATS stream {self.__stream} has retention {config.retention.value}. "
+                "Recreate the stream with work-queue retention."
+            )
         missing = [s for s in self.__subjects if s not in (config.subjects or [])]
-        if missing or not config.max_age:
+        if missing or not config.max_age or not config.allow_msg_ttl:
+            config.allow_msg_ttl = True
             config.subjects = [*(config.subjects or []), *missing]
             config.max_age = config.max_age or _STREAM_MAX_AGE_SECONDS
             await js.update_stream(config)

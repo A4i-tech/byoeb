@@ -6,11 +6,12 @@ import subprocess
 import time
 import uuid
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
 from nats.errors import TimeoutError as NatsTimeout
+from nats.js.api import RetentionPolicy
 
 from byoeb_integrations.message_queue.nats.async_nats_queue import AsyncNatsQueue
 
@@ -77,7 +78,9 @@ async def test_existing_stream_gets_missing_subjects_and_max_age():
     queue = AsyncNatsQueue(
         subject="bot", subjects=["bot", "status"], url="nats://x", stream="TEST", ack_wait_seconds=60
     )
-    config = SimpleNamespace(subjects=["bot"], max_age=0)
+    config = SimpleNamespace(
+        subjects=["bot"], max_age=0, allow_msg_ttl=True, retention=RetentionPolicy.WORK_QUEUE
+    )
     js = SimpleNamespace(
         stream_info=AsyncMock(return_value=SimpleNamespace(config=config)), update_stream=AsyncMock()
     )
@@ -85,6 +88,46 @@ async def test_existing_stream_gets_missing_subjects_and_max_age():
     js.update_stream.assert_awaited_once_with(config)
     assert config.subjects == ["bot", "status"]
     assert config.max_age > 0
+
+
+def _stream_js(config):
+    return SimpleNamespace(
+        stream_info=AsyncMock(return_value=SimpleNamespace(config=config)), update_stream=AsyncMock()
+    )
+
+
+@pytest.mark.asyncio
+async def test_existing_stream_without_msg_ttl_is_updated():
+    config = SimpleNamespace(
+        subjects=["bot"], max_age=1, allow_msg_ttl=False, retention=RetentionPolicy.WORK_QUEUE
+    )
+    js = _stream_js(config)
+    await _queue()._AsyncNatsQueue__ensure_stream(js)
+    js.update_stream.assert_awaited_once_with(config)
+    assert config.allow_msg_ttl is True
+
+
+@pytest.mark.asyncio
+async def test_existing_stream_with_other_retention_raises():
+    config = SimpleNamespace(
+        subjects=["bot"], max_age=1, allow_msg_ttl=True, retention=RetentionPolicy.LIMITS
+    )
+    js = _stream_js(config)
+    with pytest.raises(ValueError, match="TEST.*limits.*work-queue"):
+        await _queue()._AsyncNatsQueue__ensure_stream(js)
+    js.update_stream.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_start_closes_connection_when_stream_setup_fails():
+    nc = SimpleNamespace(jetstream=lambda: SimpleNamespace(), close=AsyncMock())
+    queue = _queue()
+    with patch("nats.connect", AsyncMock(return_value=nc)), patch.object(
+        AsyncNatsQueue, "_AsyncNatsQueue__ensure_stream", AsyncMock(side_effect=ValueError("bad"))
+    ):
+        with pytest.raises(ValueError, match="bad"):
+            await queue._start()
+    nc.close.assert_awaited_once()
 
 
 @pytest.mark.asyncio
