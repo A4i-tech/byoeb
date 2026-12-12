@@ -143,10 +143,7 @@ users_handler = UsersHandler(
 )
 
 # Text + Speech translators — optional, requires AZURE_COGNITIVE_REGION
-_azure_cognitive_enabled = bool(
-    chat_settings.azure_cognitive_region
-    and chat_settings.azure_cognitive_text_to_text_resource
-)
+_azure_cognitive_enabled = chat_settings.azure_cognitive_enabled
 
 text_translator = None
 speech_translator = None

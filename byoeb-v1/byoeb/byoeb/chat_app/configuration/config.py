@@ -274,6 +274,10 @@ class ChatAppSettings(BaseSettings):
     def validate_provider_name(cls, v: str, info) -> str:
         return validate_provider(info.field_name.upper(), v)
 
+    @property
+    def azure_cognitive_enabled(self) -> bool:
+        return bool(self.azure_cognitive_region and self.azure_cognitive_text_to_text_resource)
+
     @model_validator(mode='after')
     def validate_llm_credentials(self) -> 'ChatAppSettings':
         self.chat_base_url = self.chat_base_url or self.openai_base_url or None
@@ -291,10 +295,11 @@ class ChatAppSettings(BaseSettings):
                 "AZURE_OPENAI_DEPLOYMENT_NAME": self.azure_openai_deployment_name,
             },
         )
-        check_provider_settings(
-            "TRANSCRIPTION_PROVIDER", self.transcription_provider, has_key, self.transcription_base_url,
-            {"AZURE_OPENAI_SPEECH_ENDPOINT": self.azure_openai_speech_endpoint},
-        )
+        if self.azure_cognitive_enabled:
+            check_provider_settings(
+                "TRANSCRIPTION_PROVIDER", self.transcription_provider, has_key, self.transcription_base_url,
+                {"AZURE_OPENAI_SPEECH_ENDPOINT": self.azure_openai_speech_endpoint},
+            )
         return self
 
 

@@ -71,6 +71,8 @@ class TestProviderSettings:
         ):
             monkeypatch.delenv(name, raising=False)
         monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+        monkeypatch.setenv("AZURE_COGNITIVE_REGION", "swedencentral")
+        monkeypatch.setenv("AZURE_COGNITIVE_TEXT_TO_TEXT_RESOURCE", "resource-id")
 
     @pytest.mark.parametrize("name", ["CHAT_PROVIDER", "EMBEDDING_PROVIDER", "TRANSCRIPTION_PROVIDER"])
     def test_unknown_provider_is_rejected(self, monkeypatch, name):
@@ -95,6 +97,13 @@ class TestProviderSettings:
         from byoeb.chat_app.configuration.config import ChatAppSettings
         with pytest.raises(ValidationError, match=f"{name}=azure needs these settings: {missing}"):
             ChatAppSettings()
+
+    def test_azure_transcription_without_endpoint_is_accepted_when_cognitive_is_off(self, monkeypatch):
+        monkeypatch.setenv("TRANSCRIPTION_PROVIDER", "azure")
+        monkeypatch.delenv("AZURE_OPENAI_SPEECH_ENDPOINT")
+        monkeypatch.delenv("AZURE_COGNITIVE_REGION")
+        from byoeb.chat_app.configuration.config import ChatAppSettings
+        assert ChatAppSettings().transcription_provider == "azure"
 
     def test_azure_embedding_without_deployment_name_is_rejected(self, monkeypatch):
         monkeypatch.setenv("EMBEDDING_PROVIDER", "azure")
