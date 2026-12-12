@@ -60,3 +60,9 @@ def test_azure_provider_needs_azure_settings(settings_env):
     settings_env.delenv("AZURE_COGNITIVE_REGION")
     with pytest.raises(ValidationError, match="AZURE_COGNITIVE_REGION"):
         make_settings()
+
+
+def test_provider_value_is_normalized(settings_env):
+    settings_env.setenv("TRANSLATION_PROVIDER", "  OpenAI ")
+    settings_env.setenv("TRANSLATION_MODEL", "m1")
+    assert make_settings().translation_provider == "openai"

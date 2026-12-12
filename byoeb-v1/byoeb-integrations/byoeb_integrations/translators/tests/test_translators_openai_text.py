@@ -87,3 +87,11 @@ def test_invalid_reply_raises(content):
 def test_model_is_required():
     with pytest.raises(ValueError, match="model"):
         AsyncOpenAITextTranslator(model="")
+
+
+def test_invalid_reply_log_omits_content(caplog):
+    t = AsyncOpenAITextTranslator(model="m1", base_url="http://127.0.0.1:1/v1")
+    fake_reply(t, "private user text")
+    with pytest.raises(ValueError):
+        run(t, "a", "en", "hi")
+    assert "private user text" not in caplog.text

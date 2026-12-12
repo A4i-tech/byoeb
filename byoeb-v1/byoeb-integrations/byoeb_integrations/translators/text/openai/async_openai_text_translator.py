@@ -66,7 +66,7 @@ class AsyncOpenAITextTranslator(BaseTextTranslator):
         try:
             translations = json.loads(content)["translations"]
         except (TypeError, KeyError, json.JSONDecodeError) as exc:
-            self.__logger.error("Translation server returned invalid JSON: %r", content)
+            self.__logger.error("Translation server returned invalid JSON (type=%s, length=%s)", type(content).__name__, len(content or ""))
             raise ValueError(
                 "Translation server reply is not JSON with a 'translations' list. "
                 "Check that TRANSLATION_MODEL supports JSON output."
@@ -82,7 +82,7 @@ class AsyncOpenAITextTranslator(BaseTextTranslator):
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
-        await self.__client.close()
+        await self._close()
 
     async def _close(self):
         await self.__client.close()
