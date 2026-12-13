@@ -7,7 +7,7 @@ import yaml
 from dotenv import load_dotenv
 from pydantic import Field, SecretStr, TypeAdapter, field_validator, model_validator, AliasChoices
 from pydantic.networks import MongoDsn
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
 from typing import Literal, Optional
 
 # MongoDsn validator — used to validate URI format without reconstructing the string.
@@ -15,6 +15,7 @@ from typing import Literal, Optional
 _mongo_dsn_adapter = TypeAdapter(MongoDsn)
 
 from byoeb.constants.feature_enums import FeatureFlag
+from byoeb.utils.storage import StorageSettings
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ else:
 
 
 # ── Settings class ─────────────────────────────────────────────────────────────
-class ChatAppSettings(BaseSettings):
+class ChatAppSettings(StorageSettings):
     model_config = SettingsConfigDict(extra='ignore')
 
     # App
@@ -107,10 +108,6 @@ class ChatAppSettings(BaseSettings):
     queue_provider: str = Field(
         default="kafka",
         description="Queue provider: 'kafka' (local/default) or 'azure_storage_queue' (production)"
-    )
-    storage_backend: str = Field(
-        default="azure",
-        description="Storage backend: 'azure' or 'local'"
     )
 
     # WhatsApp

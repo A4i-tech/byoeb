@@ -38,6 +38,21 @@ jobs:
 
     env:
       POETRY_VIRTUALENVS_IN_PROJECT: "true"
+      S3_KEY: rustfsadmin
+      S3_SECRET: rustfsadmin-secret
+
+    services:
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        ports:
+          - 10000:10000
+      rustfs:
+        image: rustfs/rustfs:1.0.7
+        ports:
+          - 9000:9000
+        env:
+          RUSTFS_ACCESS_KEY: rustfsadmin
+          RUSTFS_SECRET_KEY: rustfsadmin-secret
 
     outputs:
       coverage-pct: ${{ steps.coverage.outputs.coverage-pct }}
@@ -64,9 +79,26 @@ jobs:
         working-directory: ${{ inputs.directory }}
         run: poetry install --no-interaction
 
+      - name: Create storage test container and bucket
+        run: |
+          set -euo pipefail
+          for i in $(seq 30); do
+            curl -s -o /dev/null http://127.0.0.1:9000/ && curl -s -o /dev/null http://127.0.0.1:10000/ && break
+            sleep 2
+          done
+          az storage container create --name storage-test --connection-string "$STORAGE_TEST_AZURE_CONNECTION_STRING"
+          curl -sS --fail --aws-sigv4 "aws:amz:us-east-1:s3" --user "$S3_KEY:$S3_SECRET" -X PUT http://127.0.0.1:9000/storage-test
+        env:
+          STORAGE_TEST_AZURE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;
+
       - name: Run tests
         if: ${{ inputs.tests-path != '' }}
         working-directory: ${{ inputs.directory }}
+        env:
+          STORAGE_TEST_AZURE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;
+          STORAGE_TEST_S3_ENDPOINT_URL: http://127.0.0.1:9000
+          STORAGE_TEST_S3_ACCESS_KEY_ID: rustfsadmin
+          STORAGE_TEST_S3_SECRET_ACCESS_KEY: rustfsadmin-secret
         run: poetry run pytest ${{ inputs.tests-path }}
 
       - name: Generate coverage JSON

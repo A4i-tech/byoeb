@@ -398,34 +398,16 @@ if chat_settings.storage_backend == "local":
     )
     _logger.info("Using local file storage at %s", chat_settings.local_storage_path)
 else:
-    from byoeb_integrations.media_storage.azure.async_azure_blob_storage import AsyncAzureBlobStorage
-    from azure.identity import DefaultAzureCredential
+    from byoeb.utils.storage import create_media_storage
 
-    if not chat_settings.azure_storage_blob_account_url:
-        raise ValueError("AZURE_STORAGE_BLOB_ACCOUNT_URL environment variable must be set.")
-    if not chat_settings.azure_storage_container_name:
+    container_name = (
+        chat_settings.s3_bucket_name
+        if chat_settings.storage_backend == "s3"
+        else chat_settings.azure_storage_container_name
+    )
+    if not container_name:
         raise ValueError("AZURE_STORAGE_CONTAINER_NAME environment variable must be set.")
-
-    container_name = chat_settings.azure_storage_container_name
-    account_url = chat_settings.azure_storage_blob_account_url
-    _azure_storage_cs = chat_settings.azure_storage_connection_string.get_secret_value() if chat_settings.azure_storage_connection_string else None
-
-    if _azure_storage_cs:
-        media_storage: BaseMediaStorage = AsyncAzureBlobStorage(
-            container_name=container_name,
-            account_url=None,
-            credentials=None,
-            connection_string=_azure_storage_cs
-        )
-    elif account_url:
-        media_storage: BaseMediaStorage = AsyncAzureBlobStorage(
-            container_name=container_name,
-            account_url=account_url,
-            credentials=DefaultAzureCredential()
-        )
-    else:
-        media_storage = None
-        _logger.warning("Azure Blob Storage not configured. Media storage disabled.")
+    media_storage: BaseMediaStorage = create_media_storage(chat_settings, container_name)
 
 # Scheduler configuration
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
