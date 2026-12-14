@@ -3,7 +3,7 @@ import logging
 from byoeb.kb_app.configuration.config import settings as kb_settings
 from byoeb.kb_app.configuration.config import app_config
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
-from byoeb_integrations.media_storage.azure.async_azure_blob_storage import AsyncAzureBlobStorage
+from byoeb.utils.storage import create_media_storage
 from byoeb_integrations.vector_stores.azure_vector_search.azure_vector_search import AzureVectorStore
 from byoeb_integrations.llms.llama_index.llama_index_openai import AsyncLLamaIndexOpenAILLM
 from byoeb_integrations.embeddings.chroma.llama_index_azure_openai import AzureOpenAIEmbeddingFunction
@@ -79,7 +79,6 @@ else:
     )
     logger.info("Azure OpenAI not configured — using standard OpenAI embeddings (text-embedding-3-small)")
 
-_azure_storage_cs = kb_settings.azure_storage_connection_string.get_secret_value() if kb_settings.azure_storage_connection_string else None
 if kb_settings.storage_backend == "local":
     from byoeb_integrations.media_storage.local.local_file_storage import LocalFileStorage
     amedia_storage: BaseMediaStorage = LocalFileStorage(
@@ -87,47 +86,18 @@ if kb_settings.storage_backend == "local":
     )
     logger.info("Using local file storage at %s", kb_settings.local_storage_path)
 else:
-    if not kb_settings.azure_storage_blob_account_url:
-        raise ValueError("AZURE_STORAGE_BLOB_ACCOUNT_URL environment variable must be set.")
-    if not kb_settings.azure_storage_container_name:
+    s3 = kb_settings.storage_backend == "s3"
+    container_name = kb_settings.s3_bucket_name if s3 else kb_settings.azure_storage_container_name
+    if not container_name:
         raise ValueError("AZURE_STORAGE_CONTAINER_NAME environment variable must be set.")
-
-    account_url = kb_settings.azure_storage_blob_account_url
-    container_name = kb_settings.azure_storage_container_name
-
-    if _azure_storage_cs:
-        amedia_storage: BaseMediaStorage = AsyncAzureBlobStorage(
-            container_name=container_name,
-            account_url=None,
-            credentials=None,
-            connection_string=_azure_storage_cs
-        )
-        logger.info("Azure Storage API key set. Enabling Azure Blob Storage.")
-    else:
-        amedia_storage: BaseMediaStorage = AsyncAzureBlobStorage(
-            container_name=container_name,
-            account_url=account_url,
-            credentials=DefaultAzureCredential()
-        )
+    amedia_storage: BaseMediaStorage = create_media_storage(kb_settings, container_name)
 
     # Secondary client for monthly analysis
     # Use environment variable if set, otherwise optional (no fallback to prevent production access)
-    analysis_container = kb_settings.azure_storage_analysis_container_name
+    analysis_container = kb_settings.s3_analysis_bucket_name if s3 else kb_settings.azure_storage_analysis_container_name
     if analysis_container:
-        if _azure_storage_cs:
-            amedia_storage_analysis = AsyncAzureBlobStorage(
-                container_name=analysis_container,
-                account_url=None,
-                credentials=None,
-                connection_string=_azure_storage_cs
-            )
-        else:
-            amedia_storage_analysis = AsyncAzureBlobStorage(
-                container_name=analysis_container,
-                account_url=account_url,
-                credentials=DefaultAzureCredential()
-            )
-        logger.info("Azure Blob Storage (analysis) enabled for container: %s", analysis_container)
+        amedia_storage_analysis = create_media_storage(kb_settings, analysis_container)
+        logger.info("Object storage (analysis) enabled for container: %s", analysis_container)
 
 # Vector Store Type Configuration - use environment variable if set, otherwise fallback to app_config.json
 # Default to "azure_vector_search" if not specified (for backward compatibility)

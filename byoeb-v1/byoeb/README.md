@@ -143,15 +143,28 @@ byoeb/
    - Configure access keys
    - Set up required queues: `botmessages`, `statusmessages`, `deadletterqueue`
 
-2. **Azure Cosmos DB**
+2. **Blob storage backend (optional S3)**
+   - `STORAGE_BACKEND` is `azure` (default), `local` or `s3`. Any other value stops start-up.
+   - `azure` uses `AZURE_STORAGE_CONNECTION_STRING` first. Without it, the app uses `AZURE_STORAGE_BLOB_ACCOUNT_URL` with managed identity.
+   - `s3` works with MinIO, CubeFS ObjectNode, RustFS, AWS S3 and Ceph RGW. It needs `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_BUCKET_NAME`. `S3_REGION` defaults to `us-east-1`. The app uses path-style addressing. It needs no `AZURE_*` setting.
+   - The app never creates a container or a bucket. Create these before you start the app:
+
+   | Store | Chat app and KB app | KB analysis upload (optional) |
+   | --- | --- | --- |
+   | Azure | container named in `AZURE_STORAGE_CONTAINER_NAME` | container named in `AZURE_STORAGE_ANALYSIS_CONTAINER_NAME` |
+   | S3 | bucket named in `S3_BUCKET_NAME` | bucket named in `S3_ANALYSIS_BUCKET_NAME` |
+
+   - The KB analysis upload stays off when its container or bucket setting is empty.
+
+3. **Azure Cosmos DB**
    - Create MongoDB API database
    - Set up collections: `ashausers`, `ashamessages`
 
-3. **Azure OpenAI**
+4. **Azure OpenAI**
    - Deploy GPT-4o model
    - Configure speech-to-text and text-to-speech services
 
-4. **Azure Cognitive Search**
+5. **Azure Cognitive Search**
    - Create search service for vector storage
    - Configure document index
 

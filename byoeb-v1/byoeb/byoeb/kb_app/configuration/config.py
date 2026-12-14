@@ -3,8 +3,10 @@ import json
 import logging
 from dotenv import load_dotenv
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
 from typing import Optional
+
+from byoeb.utils.storage import StorageSettings
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +32,7 @@ else:
 
 
 # ── Settings class ─────────────────────────────────────────────────────────────
-class KbAppSettings(BaseSettings):
+class KbAppSettings(StorageSettings):
     model_config = SettingsConfigDict(extra='ignore')
 
     # OpenAI
@@ -51,6 +53,9 @@ class KbAppSettings(BaseSettings):
     )
     azure_storage_analysis_container_name: Optional[str] = Field(
         default=None, description="Azure Storage container name for analysis artifacts"
+    )
+    s3_analysis_bucket_name: Optional[str] = Field(
+        default=None, description="S3 bucket for analysis artifacts"
     )
 
     # Azure Search
@@ -119,9 +124,6 @@ class KbAppSettings(BaseSettings):
     )
 
     # Storage backend
-    storage_backend: str = Field(
-        default="azure", description="Storage backend: 'azure' or 'local'"
-    )
     local_storage_path: str = Field(
         default="./local_media_storage", description="Local file storage path"
     )
