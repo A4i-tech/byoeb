@@ -82,7 +82,7 @@ jobs:
     name: Build Docker image
     outputs:
       image-name: ${{ steps.image-name.outputs.image_name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -130,7 +130,7 @@ jobs:
     name: Publish image
     needs: [build, unit-test-byoeb-core, unit-test-byoeb, unit-test-byoeb-integrations, dependency-scan-byoeb-core, dependency-scan-byoeb, dependency-scan-byoeb-integrations, sast]
     if: success() && github.event_name == 'push' && (github.ref_name == 'a4i/staging' || github.ref_name == 'a4i/main')
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     outputs:
       image-tag: ${{ steps.image-info.outputs.tag }}
       image-digest: ${{ steps.build.outputs.digest }}
@@ -273,7 +273,7 @@ jobs:
   # PR-only: GitHub dependency review (flags new HIGH+ vulns introduced by this diff)
   dependency-review:
     name: Dependency Review
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
