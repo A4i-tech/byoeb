@@ -32,7 +32,7 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     outputs:
       deploy-id: ${{ steps.create.outputs['deploy-id'] }}
       service-url: ${{ steps.service.outputs['service-url'] }}
