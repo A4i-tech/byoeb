@@ -12,7 +12,7 @@ on:
 jobs:
   semgrep:
     name: Semgrep (SAST)
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 10   # prevents indefinite hang on semgrep cloud upload / SARIF API call
     permissions:
       contents: read
@@ -70,7 +70,7 @@ jobs:
 
   gitleaks:
     name: Gitleaks (secret scanning)
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 10   # prevents indefinite hang on binary download or scan
     permissions:
       contents: read
