@@ -43,6 +43,11 @@ jobs:
           echo "Staging service failed to respond within expected time" >&2
           exit 1
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Run integration tests
         id: run-tests
         env:
